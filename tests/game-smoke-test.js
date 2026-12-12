@@ -29,7 +29,7 @@ const sandbox = {
   console, Math
 };
 vm.createContext(sandbox);
-vm.runInContext(match[1] + `
+vm.runInContext(gameScript + `
   if (LV.length !== 5) throw new Error('Esperadas cinco fases');
   if (!P || !E.length) throw new Error('Estado inicial não carregou');
   start();
