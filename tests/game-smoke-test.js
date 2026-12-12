@@ -23,7 +23,7 @@ const raf = [];
 const listeners = {};
 const document = { getElementById: element };
 const sandbox = {
-  document, window: { addEventListener(n,fn){listeners[n]=fn;} },
+  document, elements, window: { addEventListener(n,fn){listeners[n]=fn;} },
   addEventListener(n,fn){listeners[n]=fn;},
   requestAnimationFrame(fn){raf.push(fn);},
   console, Math
