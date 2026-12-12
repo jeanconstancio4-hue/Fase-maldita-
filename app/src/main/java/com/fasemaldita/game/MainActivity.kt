@@ -9,13 +9,15 @@ import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
-import android.webkit.WebViewClient
 import android.widget.FrameLayout
 import android.widget.TextView
+import androidx.webkit.WebViewAssetLoader
+import androidx.webkit.WebViewClientCompat
 
 class MainActivity : Activity() {
     private lateinit var root: FrameLayout
     private var gameView: WebView? = null
+    private lateinit var assetLoader: WebViewAssetLoader
 
     @Suppress("DEPRECATION")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -29,6 +31,9 @@ class MainActivity : Activity() {
             View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or
             View.SYSTEM_UI_FLAG_LAYOUT_STABLE
         )
+        assetLoader = WebViewAssetLoader.Builder()
+            .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this))
+            .build()
         root = FrameLayout(this)
         root.setBackgroundColor(Color.rgb(21, 15, 36))
         setContentView(root)
@@ -38,7 +43,7 @@ class MainActivity : Activity() {
     private fun showError(message: String) {
         root.removeAllViews()
         val error = TextView(this).apply {
-            text = "Não foi possível abrir o jogo.\n\n$message\n\nFeche e abra o aplicativo novamente."
+            text = "Não foi possível abrir o jogo.\\n\\n$message\\n\\nFeche e abra o aplicativo novamente."
             setTextColor(Color.WHITE)
             textSize = 18f
             gravity = android.view.Gravity.CENTER
@@ -56,31 +61,33 @@ class MainActivity : Activity() {
         web.setBackgroundColor(Color.rgb(21, 15, 36))
         web.isFocusable = true
         web.isFocusableInTouchMode = true
-        web.setLayerType(View.LAYER_TYPE_HARDWARE, null)
         web.settings.apply {
             javaScriptEnabled = true
             domStorageEnabled = true
-            allowFileAccess = true
-            allowContentAccess = true
+            allowFileAccess = false
+            allowContentAccess = false
             javaScriptCanOpenWindowsAutomatically = false
             loadWithOverviewMode = true
             useWideViewPort = true
             mediaPlaybackRequiresUserGesture = false
         }
-        web.webViewClient = object : WebViewClient() {
-            override fun onPageFinished(view: WebView?, url: String?) {
-                super.onPageFinished(view, url)
-                if (url == null || !url.endsWith("/index.html")) {
-                    showError("Arquivo do jogo não encontrado.")
-                }
-            }
+        web.webViewClient = object : WebViewClientCompat() {
+            override fun shouldInterceptRequest(
+                view: WebView,
+                request: WebResourceRequest
+            ) = assetLoader.shouldInterceptRequest(request.url)
+
+            override fun shouldInterceptRequest(view: WebView, url: String) =
+                assetLoader.shouldInterceptRequest(android.net.Uri.parse(url))
 
             override fun onReceivedError(
                 view: WebView?, request: WebResourceRequest?, error: WebResourceError?
             ) {
                 super.onReceivedError(view, request, error)
                 if (request?.isForMainFrame == true) {
-                    showError(error?.description?.toString() ?: "Falha ao carregar o jogo.")
+                    runOnUiThread {
+                        showError(error?.description?.toString() ?: "Falha ao carregar o jogo.")
+                    }
                 }
             }
         }
@@ -95,7 +102,7 @@ class MainActivity : Activity() {
             FrameLayout.LayoutParams.MATCH_PARENT,
             FrameLayout.LayoutParams.MATCH_PARENT
         ))
-        web.loadUrl("file:///android_asset/index.html")
+        web.loadUrl("https://appassets.androidplatform.net/assets/index.html")
     }
 
     override fun onBackPressed() {
@@ -107,7 +114,7 @@ class MainActivity : Activity() {
         gameView?.apply {
             stopLoading()
             webChromeClient = null
-            webViewClient = WebViewClient()
+            webViewClient = WebViewClientCompat()
             destroy()
         }
         gameView = null
