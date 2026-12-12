@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Fase Maldita</title>
+<meta name="claude:search" content="Jogo de plataforma troll inspirado em Level Devil. Chegue à porta em cada fase, mas armadilhas surgem do nada: espinhos escondidos, chão que some, portas falsas. Muitas mortes garantidas.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{box-sizing:border-box;--bg:#e9e4f2;--ink:#1d1630;--card:#fff;--acc:#7b3fe4;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#150f24;--ink:#efe9ff;--card:#241a3d;--acc:#a06bff}}
+:root[data-theme="dark"]{--bg:#150f24;--ink:#efe9ff;--card:#241a3d;--acc:#a06bff}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font-family:system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;user-select:none;touch-action:none}
+#wrap{position:relative;width:min(96vw,640px)}
+canvas{width:100%;display:block;border-radius:10px;border:3px solid var(--ink);background:#2b2342}
+#ov{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;background:rgba(15,8,30,.82);color:#efe9ff;border-radius:8px;padding:16px;gap:8px}
+#ov h1{margin:0;font-size:26px}#ov p{margin:0;font-size:14px;line-height:1.4}
+button{font:inherit;font-weight:700;border:0;border-radius:10px;background:var(--acc);color:#fff;padding:12px 20px;cursor:pointer}
+#pad{display:flex;gap:10px;width:min(96vw,640px)}
+#pad button{flex:1;font-size:22px;background:var(--card);color:var(--ink);border:2px solid var(--ink);padding:14px 0}
+@media (orientation:landscape){body{flex-direction:row;gap:14px;padding:8px;box-sizing:border-box}#wrap{width:min(78vw,calc((100dvh - 24px)*1.7778))}#pad{width:min(14vw,110px);height:min(72dvh,320px);flex-direction:column;gap:8px}#pad button{min-height:56px;padding:8px 0;font-size:clamp(20px,3vw,30px)}#ov{padding:10px}#ov h1{font-size:clamp(20px,4vh,30px)}#ov p{font-size:clamp(11px,2vh,15px)}}
+</style>
+</head>
+<body>
+<div id="wrap"><canvas id="c" width="480" height="270"></canvas>
+<div id="ov"><h1>Fase Maldita</h1><p>Chegue até a porta. Parece fácil, né?<br>Confie em nada. Morra muito.</p><p>Setas ou A/D para andar, espaço ou ↑ para pular.</p><button id="go">Jogar</button></div></div>
+<div id="pad"><button id="L">◀</button><button id="U">⬆</button><button id="R">▶</button></div>
+<script>
+const c=document.getElementById('c'),x=c.getContext('2d'),ov=document.getElementById('ov');
+const G=[0,230,480,40];
+const LV=[
+ {m:'Fase 1: só andar até a porta.',e:[['p',...G],['s',190,210,40,20,{tx:160,a:'show'}],['d',430,190]]},
+ {m:'Fase 2: o chão é seguro.',e:[['p',0,230,200,40],['p',260,230,220,40],['p',200,230,60,40,{tx:185,a:'hide'}],['d',430,190]]},
+ {m:'Fase 3: olhe para cima.',e:[['p',...G],['s',240,0,30,20,{tx:215,a:'fall'}],['s',320,0,30,20,{tx:300,a:'fall'}],['d',430,190]]},
+ {m:'Fase 4: aquela porta parece certa.',e:[['p',...G],['f',300,190],['s',390,210,30,20,{tx:370,a:'show'}],['d',440,190]]},
+ {m:'Fase 5: a porta fugiu.',e:[['p',...G],['d',440,190,{tx:405,a:'flee'}],['s',200,210,40,20,{tx:280,a:'show',back:1}]]}
+];
+let lv=0,deaths=0,E,P,keys={},run=false,msg=0;
+function load(){E=LV[lv].e.map(a=>{const t=a[0],o={t,x:a[1],y:a[2],vis:true,vy:0};
+ if(t==='p'||t==='s'){o.w=a[3];o.h=a[4];o.on=a[5]}else{o.w=26;o.h=40;o.on=a[3]}
+ if(t==='s'&&o.on&&o.on.a==='show')o.vis=false;o.x0=o.x;o.y0=o.y;return o});
+ P={x:14,y:200,w:14,h:18,vx:0,vy:0,ground:false};msg=150}
+function die(){deaths++;load()}
+function hit(a,b,m=0){return a.x+m<b.x+b.w&&a.x+a.w-m>b.x&&a.y+m<b.y+b.h&&a.y+a.h-m>b.y}
+function step(){
+ const l=keys.ArrowLeft||keys.a||keys.L,r=keys.ArrowRight||keys.d||keys.R,j=keys.ArrowUp||keys.w||keys[' ']||keys.U;
+ P.vx=((r?1:0)-(l?1:0))*2.3;
+ P.x+=P.vx;
+ for(const e of E)if(e.t==='p'&&e.vis&&hit(P,e)){P.x=P.vx>0?e.x-P.w:e.x+e.w}
+ if(P.x<0)P.x=0;if(P.x>480-P.w)P.x=480-P.w;
+ if(j&&P.ground){P.vy=-7.2;P.ground=false}
+ P.vy+=.4;P.y+=P.vy;P.ground=false;
+ for(const e of E)if(e.t==='p'&&e.vis&&hit(P,e)){if(P.vy>0){P.y=e.y-P.h;P.ground=true}else P.y=e.y+e.h;P.vy=0}
+ if(P.y>290)return die();
+ for(const e of E){
+  if(e.on&&!e.done){const bk=e.on.back;
+   if(bk?P.x<e.on.tx&&e.flag:P.x>=e.on.tx){
+    if(e.on.a==='show'){e.vis=true;e.done=1}
+    if(e.on.a==='hide'){e.vis=false;e.done=1}
+    if(e.on.a==='fall'){e.fall=1;e.done=1}
+    if(e.on.a==='flee'){e.x=20;e.done=1;msg=0}}
+   if(bk&&P.x>=e.on.tx+0)e.flag=1}
+  if(e.fall){e.vy+=.5;e.y=Math.min(210,e.y+e.vy)}
+  if((e.t==='s'&&e.vis||e.t==='f')&&hit(P,e,3))return die();
+  if(e.t==='d'&&hit(P,e,2)){lv++;if(lv>=LV.length)return win();load();return}
+ }
+ if(msg>0)msg--;
+}
+function win(){run=false;ov.style.display='flex';ov.innerHTML='<h1>Você venceu!</h1><p>Mortes: <b>'+deaths+'</b><br>Sobreviveu ao diabo das fases.</p><button id="go">Jogar de novo</button>';document.getElementById('go').onclick=start}
+function draw(){
+ x.fillStyle='#2b2342';x.fillRect(0,0,480,270);
+ for(const e of E){
+  if(e.t==='p'&&e.vis){x.fillStyle='#6d5a96';x.fillRect(e.x,e.y,e.w,e.h);x.fillStyle='#8d79bd';x.fillRect(e.x,e.y,e.w,4)}
+  if(e.t==='s'&&e.vis){x.fillStyle='#ff4a5a';const n=Math.floor(e.w/10);const down=e.y<100&&!e.fall||e.fall;
+   for(let i=0;i<n;i++){x.beginPath();if(down){x.moveTo(e.x+i*10,e.y);x.lineTo(e.x+i*10+10,e.y);x.lineTo(e.x+i*10+5,e.y+20)}else{x.moveTo(e.x+i*10,e.y+20);x.lineTo(e.x+i*10+10,e.y+20);x.lineTo(e.x+i*10+5,e.y)}x.fill()}}
+  if(e.t==='d'||e.t==='f'){x.fillStyle='#b9772f';x.fillRect(e.x,e.y,e.w,e.h);x.fillStyle='#ffd37a';x.fillRect(e.x+18,e.y+20,4,4)}
+ }
+ x.fillStyle='#38e0a0';x.fillRect(P.x,P.y,P.w,P.h);x.fillStyle='#0b2a20';x.fillRect(P.x+3,P.y+4,3,3);x.fillRect(P.x+8,P.y+4,3,3);
+ x.fillStyle='#efe9ff';x.font='bold 13px system-ui';x.textAlign='left';x.fillText('Mortes: '+deaths,8,18);
+ x.textAlign='center';if(msg>0)x.fillText(LV[lv].m,240,40);
+}
+function loop(){if(!run)return;step();draw();requestAnimationFrame(loop)}
+function start(){lv=0;deaths=0;load();run=true;ov.style.display='none';requestAnimationFrame(loop)}
+document.getElementById('go').onclick=start;
+addEventListener('keydown',e=>{keys[e.key]=1;if(e.key===' ')e.preventDefault()});
+addEventListener('keyup',e=>keys[e.key]=0);
+for(const k of['L','R','U']){const b=document.getElementById(k);b.onpointerdown=()=>keys[k]=1;b.onpointerup=b.onpointerleave=b.onpointercancel=()=>keys[k]=0}
+load();draw();
+</script>
+</body>
+</html>
