@@ -3,8 +3,10 @@ const vm = require('vm');
 const assert = require('assert');
 
 const html = fs.readFileSync('app/src/main/assets/index.html', 'utf8');
-const match = html.match(/<script>([\\s\\S]*?)<\\/script>/i);
-assert(match, 'Script principal do jogo não encontrado');
+const scriptStart = html.indexOf('<script>') + 8;
+const scriptEnd = html.lastIndexOf('</script>');
+assert(scriptEnd > scriptStart, 'Script principal do jogo não encontrado');
+const gameScript = html.slice(scriptStart, scriptEnd);
 const elements = {};
 function element(id) {
   if (!elements[id]) elements[id] = {
