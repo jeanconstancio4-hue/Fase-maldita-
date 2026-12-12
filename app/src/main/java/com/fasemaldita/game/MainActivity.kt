@@ -12,14 +12,11 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.widget.FrameLayout
 import android.widget.TextView
-import androidx.webkit.WebResourceErrorCompat
-import androidx.webkit.WebViewAssetLoader
-import androidx.webkit.WebViewClientCompat
+import android.webkit.WebViewClient
 
 class MainActivity : Activity() {
     private lateinit var root: FrameLayout
     private var gameView: WebView? = null
-    private lateinit var assetLoader: WebViewAssetLoader
 
     @Suppress("DEPRECATION")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -68,9 +65,6 @@ class MainActivity : Activity() {
 
     private fun openGameSafely() {
         try {
-            assetLoader = WebViewAssetLoader.Builder()
-                .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this))
-                .build()
             openGame()
         } catch (error: Throwable) {
             android.util.Log.e("FaseMaldita", "Falha ao iniciar WebView", error)
@@ -91,30 +85,23 @@ class MainActivity : Activity() {
         web.settings.apply {
             javaScriptEnabled = true
             domStorageEnabled = true
-            allowFileAccess = false
-            allowContentAccess = false
+            allowFileAccess = true
+            allowContentAccess = true
             javaScriptCanOpenWindowsAutomatically = false
             loadWithOverviewMode = true
             useWideViewPort = true
             mediaPlaybackRequiresUserGesture = false
         }
-        web.webViewClient = object : WebViewClientCompat() {
-            override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest) =
-                assetLoader.shouldInterceptRequest(request.url)
-
-            override fun shouldInterceptRequest(view: WebView, url: String) =
-                assetLoader.shouldInterceptRequest(android.net.Uri.parse(url))
-
-            override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceErrorCompat) {
-                super.onReceivedError(view, request, error)
-                if (request.isForMainFrame) runOnUiThread {
-                    if (!isFinishing && gameView === view) showError(error.description?.toString() ?: "Falha ao carregar o jogo.")
-                }
+        web.webViewClient = object : WebViewClient() {
+            override fun onPageFinished(view: WebView, url: String) {
+                super.onPageFinished(view, url)
+                android.util.Log.i("FaseMaldita", "Página carregada: $url")
             }
 
             override fun onReceivedError(view: WebView?, errorCode: Int, description: String?, failingUrl: String?) {
                 super.onReceivedError(view, errorCode, description, failingUrl)
-                if (failingUrl?.endsWith("/assets/index.html") == true) runOnUiThread {
+                android.util.Log.e("FaseMaldita", "Erro WebView: $errorCode $description em $failingUrl")
+                if (failingUrl?.endsWith("index.html") == true) runOnUiThread {
                     if (!isFinishing && gameView === view) showError(description ?: "Falha ao carregar o jogo.")
                 }
             }
@@ -138,7 +125,7 @@ class MainActivity : Activity() {
             }
         }
         root.addView(web, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
-        web.loadUrl("https://appassets.androidplatform.net/assets/index.html")
+        web.loadUrl("file:///android_asset/index.html")
     }
 
     override fun onBackPressed() {
@@ -147,7 +134,7 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
-        gameView?.apply { stopLoading(); webChromeClient = null; webViewClient = WebViewClientCompat(); destroy() }
+        gameView?.apply { stopLoading(); webChromeClient = null; webViewClient = WebViewClient(); destroy() }
         gameView = null
         super.onDestroy()
     }
